@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+dist/
+*.user
+*.suo
+.vs/
+receipt-preview.png
+local-settings.json
+Receipts/
