@@ -1,6 +1,6 @@
 # ARCWorks Simple Receipt Printer
 
-Current release: **1.0.0**
+Current release: **1.0.1**
 
 ![ARCWorks Simple Receipt Printer](docs/screenshots/ARCWorks-1.0.0-ui.png)
 
@@ -33,6 +33,12 @@ Requires the .NET 10 SDK on the development computer:
 
 ```powershell
 dotnet build -c Release
+```
+
+Run the regression tests with:
+
+```powershell
+dotnet test tests\ARCWorksSimpleReceiptPrinter.Tests\ARCWorksSimpleReceiptPrinter.Tests.csproj -c Release
 ```
 
 ## Create a self-contained Windows build
@@ -74,7 +80,7 @@ Documents\ARCWorks Simple Receipt Printer\Receipts
 
 ## Privacy
 
-The application works offline. Review business details in `Templates/*.json` before publishing a fork or sharing a customized build.
+The application works offline. Business identity is stored in `Templates/*.json`; the template model's compiled defaults are intentionally blank. Review bundled templates before publishing a fork or sharing a customized build.
 
 ## License
 

@@ -6,6 +6,17 @@ public static class ReceiptRenderer
 {
     public const float PageWidth = 850f;   // hundredths of an inch, approximately 216 mm
     public const float PageHeight = 1098f; // approximately 279 mm
+    private const float PageSafeMargin = 36f;
+    private const float ReceiptPadding = 6f;
+    private const float TitleWidthRatio = .55f;
+    private const float QuantityColumnRatio = .12f;
+    private const float DescriptionColumnRatio = .60f;
+    private const float UnitPriceColumnRatio = .80f;
+    private const float PreparedSectionRatio = .48f;
+    private const float ReceivedSectionStartRatio = .52f;
+    private const float LogoOffsetX = 7f;
+    private const float LogoSize = 54f;
+    private const float HeaderIndent = 64f;
 
     public static void DrawPage(Graphics g, RectangleF target, ReceiptData receipt, ReceiptTemplate template, IReadOnlySet<ReceiptSlot> slots, bool showCutGuides = true)
     {
@@ -19,8 +30,7 @@ public static class ReceiptRenderer
         // symmetric inset clears the tested printer's right-hand hardware edge
         // without changing the four-up proportions or header/logo alignment.
         // The print path separately compensates for the printer's hard margin.
-        const float margin = 36f;
-        var inner = new RectangleF(margin, margin, PageWidth - margin * 2, PageHeight - margin * 2);
+        var inner = new RectangleF(PageSafeMargin, PageSafeMargin, PageWidth - PageSafeMargin * 2, PageHeight - PageSafeMargin * 2);
         var halfW = inner.Width / 2f;
         var halfH = inner.Height / 2f;
         var rects = new Dictionary<ReceiptSlot, RectangleF>
@@ -36,7 +46,7 @@ public static class ReceiptRenderer
             g.DrawLine(guide, inner.Left + halfW, inner.Top, inner.Left + halfW, inner.Bottom);
             g.DrawLine(guide, inner.Left, inner.Top + halfH, inner.Right, inner.Top + halfH);
         }
-        foreach (var slot in slots) DrawReceipt(g, RectangleF.Inflate(rects[slot], -6, -6), receipt, template);
+        foreach (var slot in slots) DrawReceipt(g, RectangleF.Inflate(rects[slot], -ReceiptPadding, -ReceiptPadding), receipt, template);
         g.Restore(state);
     }
 
@@ -62,22 +72,22 @@ public static class ReceiptRenderer
         var left = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
 
         var y = r.Top;
-        var logoRect = new RectangleF(r.Left + 7, y - 2, 54, 54);
+        var logoRect = new RectangleF(r.Left + LogoOffsetX, y - 2, LogoSize, LogoSize);
         var logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", t.LogoFile);
         if (File.Exists(logoPath))
         {
             using var logo = Image.FromFile(logoPath);
             g.DrawImage(logo, logoRect);
         }
-        var headerX = r.Left + 64;
-        var headerW = r.Width - 64;
+        var headerX = r.Left + HeaderIndent;
+        var headerW = r.Width - HeaderIndent;
         g.DrawString(t.BusinessName, businessFont, accentBrush, new RectangleF(headerX, y, headerW, 17), center);
         g.DrawString(t.Proprietor, smallFont, gray, new RectangleF(headerX, y + 17, headerW, 9), center);
         g.DrawString(t.Address, smallFont, gray, new RectangleF(headerX, y + 26, headerW, 9), center);
         g.DrawString(t.Contact, smallFont, gray, new RectangleF(headerX, y + 35, headerW, 9), center);
         y += 56;
 
-        g.DrawString("DELIVERY RECEIPT", titleFont, dark, new RectangleF(r.Left, y, r.Width * .55f, 18), left);
+        g.DrawString("DELIVERY RECEIPT", titleFont, dark, new RectangleF(r.Left, y, r.Width * TitleWidthRatio, 18), left);
         g.DrawString("NO.", labelFont, dark, new RectangleF(r.Right - 95, y, 30, 18), right);
         g.DrawString(data.ReceiptNumber.ToString("00000"), numberFont, red, new RectangleF(r.Right - 64, y, 64, 18), right);
         y += 23;
@@ -91,7 +101,7 @@ public static class ReceiptRenderer
         y += 20;
 
         var tableTop = y;
-        var col = new[] { r.Left, r.Left + r.Width * .12f, r.Left + r.Width * .60f, r.Left + r.Width * .80f, r.Right };
+        var col = new[] { r.Left, r.Left + r.Width * QuantityColumnRatio, r.Left + r.Width * DescriptionColumnRatio, r.Left + r.Width * UnitPriceColumnRatio, r.Right };
         const float headH = 26f;
         var itemRows = Math.Max(4, t.ItemRows);
         const float rowH = 35f;
@@ -126,7 +136,7 @@ public static class ReceiptRenderer
         g.DrawString("TOTAL", totalFont, dark, new RectangleF(r.Left, y, col[3]-r.Left-6, totalH), right);
         g.DrawString(FormatMoney(data.Total), totalFont, dark, new RectangleF(col[3]+2, y, r.Right-col[3]-4, totalH), right);
         y += totalH + 8;
-        g.DrawString($"Prepared by: {data.PreparedBy}", labelFont, dark, new RectangleF(r.Left, y, r.Width * .48f, 18), left);
+        g.DrawString($"Prepared by: {data.PreparedBy}", labelFont, dark, new RectangleF(r.Left, y, r.Width * PreparedSectionRatio, 18), left);
         if (data.UseESignature && File.Exists(data.SignatureFile))
         {
             try
@@ -138,7 +148,7 @@ public static class ReceiptRenderer
             }
             catch { /* Keep printing usable if a signature image is corrupt. */ }
         }
-        g.DrawString("Received by: __________________", labelFont, dark, new RectangleF(r.Left + r.Width*.52f, y, r.Width*.48f, 18), right);
+        g.DrawString("Received by: __________________", labelFont, dark, new RectangleF(r.Left + r.Width * ReceivedSectionStartRatio, y, r.Width * PreparedSectionRatio, 18), right);
     }
 
     private static void DrawLabelLine(Graphics g, Font labelFont, Font valueFont, string label, string value, float x, float y, float width)

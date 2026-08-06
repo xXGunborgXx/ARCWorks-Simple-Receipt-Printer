@@ -22,6 +22,12 @@ internal static class Program
             ReceiptRenderer.DrawPage(graphics, new RectangleF(0,0,bitmap.Width,bitmap.Height), receipt, template, Enum.GetValues<ReceiptSlot>().ToHashSet());
             var path = Path.Combine(AppContext.BaseDirectory, "receipt-preview.png"); bitmap.Save(path); Console.WriteLine(path); return;
         }
+        using var singleInstance = new Mutex(true, @"Local\ARCWorksSimpleReceiptPrinter", out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            MessageBox.Show("ARCWorks Simple Receipt Printer is already running.", "ARCWorks Simple Receipt Printer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         Application.Run(new MainForm());
     }
 }
