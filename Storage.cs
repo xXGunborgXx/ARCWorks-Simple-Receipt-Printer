@@ -28,9 +28,27 @@ public static class Storage
         }
     }
 
-    public static List<ReceiptTemplate> LoadTemplates() => Directory.GetFiles(TemplateFolder, "*.json")
-        .Select(path => JsonSerializer.Deserialize<ReceiptTemplate>(File.ReadAllText(path), JsonOptions))
-        .Where(x => x is not null).Cast<ReceiptTemplate>().OrderBy(x => x.Name).ToList();
+    public static List<ReceiptTemplate> LoadTemplates() => LoadTemplatesFrom(TemplateFolder);
+
+    public static List<ReceiptTemplate> LoadTemplatesFrom(string folder)
+    {
+        var templates = new List<ReceiptTemplate>();
+        if (!Directory.Exists(folder)) return templates;
+
+        foreach (var path in Directory.GetFiles(folder, "*.json"))
+        {
+            try
+            {
+                var template = JsonSerializer.Deserialize<ReceiptTemplate>(File.ReadAllText(path), JsonOptions);
+                if (template is not null) templates.Add(template);
+            }
+            catch (JsonException) { /* Skip malformed user templates without blocking startup. */ }
+            catch (IOException) { /* Skip templates that are temporarily unreadable. */ }
+            catch (UnauthorizedAccessException) { /* Skip inaccessible templates. */ }
+        }
+
+        return templates.OrderBy(x => x.Name).ToList();
+    }
 
     public static AppState LoadState()
     {
@@ -53,9 +71,10 @@ public static class Storage
     public static string ImportTemplate(string source)
     {
         Directory.CreateDirectory(TemplateFolder);
+        _ = JsonSerializer.Deserialize<ReceiptTemplate>(File.ReadAllText(source), JsonOptions)
+            ?? throw new InvalidDataException("Template JSON is empty or invalid.");
         var destination = Path.Combine(TemplateFolder, Path.GetFileName(source));
         File.Copy(source, destination, true);
-        _ = JsonSerializer.Deserialize<ReceiptTemplate>(File.ReadAllText(destination), JsonOptions) ?? throw new InvalidDataException("Template JSON is empty or invalid.");
         return destination;
     }
 

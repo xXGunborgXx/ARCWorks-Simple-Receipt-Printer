@@ -25,6 +25,8 @@ public sealed class MainForm : Form
     private readonly TextBox _signaturePath = new() { Width = 250, ReadOnly = true };
     private readonly CheckBox _useSignature = new() { Text = "Place uploaded signature on receipt", AutoSize = true };
     private readonly Dictionary<ReceiptSlot, CheckBox> _slotChecks = new();
+    private Button _printPreviewButton = null!;
+    private Button _printButton = null!;
     private ReceiptTemplate CurrentTemplate => (ReceiptTemplate?)_templateCombo.SelectedItem ?? _templates[0];
 
     public MainForm()
@@ -58,8 +60,10 @@ public sealed class MainForm : Form
         }
         toolbar.Controls.Add(MakeButton("New Receipt", (_,_) => NewReceipt()));
         toolbar.Controls.Add(MakeButton("Save JSON", (_,_) => SaveReceipt(true)));
-        toolbar.Controls.Add(MakeButton("Print Preview", (_,_) => ShowPrintPreview()));
-        toolbar.Controls.Add(MakeButton("Print", (_,_) => PrintReceipt()));
+        _printPreviewButton = MakeButton("Print Preview", (_,_) => ShowPrintPreview());
+        _printButton = MakeButton("Print", (_,_) => PrintReceipt());
+        toolbar.Controls.Add(_printPreviewButton);
+        toolbar.Controls.Add(_printButton);
         toolbar.Controls.Add(MakeButton("Open Receipts", (_,_) => OpenFolder(Storage.ReceiptFolder)));
         toolbar.Controls.Add(MakeButton("Import Template", (_,_) => ImportTemplate()));
         toolbar.Controls.Add(MakeButton("Open Templates", (_,_) => OpenFolder(Storage.TemplateFolder)));
@@ -77,7 +81,15 @@ public sealed class MainForm : Form
         flow.Controls.Add(Section("Receipt template", FieldRow(("Template", _templateCombo))));
         _templateCombo.DataSource = _templates;
         _templateCombo.DisplayMember = nameof(ReceiptTemplate.Name);
-        _templateCombo.SelectedIndexChanged += (_,_) => { ConfigureRows(); RefreshPreview(); };
+        var lastTemplate = _templates.FindIndex(x => string.Equals(x.Name, _state.LastTemplate, StringComparison.OrdinalIgnoreCase));
+        if (lastTemplate >= 0) _templateCombo.SelectedIndex = lastTemplate;
+        _templateCombo.SelectedIndexChanged += (_,_) =>
+        {
+            _state.LastTemplate = CurrentTemplate.Name;
+            Storage.SaveState(_state);
+            ConfigureRows();
+            RefreshPreview();
+        };
         var printerRow = new FlowLayoutPanel { AutoSize=true, Width=430, WrapContents=false };
         printerRow.Controls.Add(_printerCombo); printerRow.Controls.Add(MakeSmallButton("Refresh", (_,_) => RefreshPrinters())); printerRow.Controls.Add(_printerStatus);
         flow.Controls.Add(Section("Printer connection", printerRow));
@@ -281,10 +293,16 @@ public sealed class MainForm : Form
 
     private void UpdatePrinterStatus()
     {
-        if (_printerCombo.SelectedItem is null) { _printerStatus.Text="Not available"; _printerStatus.ForeColor=Color.Firebrick; return; }
-        var settings = new PrinterSettings { PrinterName = Convert.ToString(_printerCombo.SelectedItem) ?? "" };
-        _printerStatus.Text = settings.IsValid ? "Ready" : "Unavailable";
-        _printerStatus.ForeColor = settings.IsValid ? Color.ForestGreen : Color.Firebrick;
+        var isReady = false;
+        if (_printerCombo.SelectedItem is not null)
+        {
+            var settings = new PrinterSettings { PrinterName = Convert.ToString(_printerCombo.SelectedItem) ?? "" };
+            isReady = settings.IsValid;
+        }
+        _printerStatus.Text = isReady ? "Ready" : "Not available";
+        _printerStatus.ForeColor = isReady ? Color.ForestGreen : Color.Firebrick;
+        _printPreviewButton.Enabled = isReady;
+        _printButton.Enabled = isReady;
     }
 
     private void UploadSignature()
@@ -303,7 +321,10 @@ public sealed class MainForm : Form
         {
             Storage.ImportTemplate(dialog.FileName);
             var updated = Storage.LoadTemplates();
-            _templateCombo.DataSource = null; _templateCombo.DataSource = updated; _templateCombo.DisplayMember = nameof(ReceiptTemplate.Name);
+            _templates.Clear();
+            _templates.AddRange(updated);
+            if (_templates.Count == 0) _templates.Add(new());
+            _templateCombo.DataSource = null; _templateCombo.DataSource = _templates; _templateCombo.DisplayMember = nameof(ReceiptTemplate.Name);
             MessageBox.Show("Template imported.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) { MessageBox.Show($"Could not import template:\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
